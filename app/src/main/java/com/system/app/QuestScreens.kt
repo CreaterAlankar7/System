@@ -1,5 +1,5 @@
 package com.system.app
-
+import com.system.app.XP_PER_MIN
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts

@@ -49,13 +49,12 @@ private class Preset(
     val sm: Int,
     val eh: Int,
     val em: Int,
-    val proof: String,
     val goals: List<GoalDraft>
 )
 
 private val PRESETS = listOf(
     Preset(
-        "WORKOUT", "Strength Training", "STR", 6, 0, 8, 0, "AUTO",
+        "WORKOUT", "Strength Training", "STR", 6, 0, 8, 0,
         listOf(
             GoalDraft("Push-ups", 100, "reps"),
             GoalDraft("Sit-ups", 100, "reps"),
@@ -64,14 +63,14 @@ private val PRESETS = listOf(
         )
     ),
     Preset(
-        "STUDY", "Study Session", "INT", 19, 0, 22, 0, "AUTO",
+        "STUDY", "Study Session", "INT", 19, 0, 22, 0,
         listOf(
             GoalDraft("Study", 120, "min"),
             GoalDraft("Revision", 10, "pages"),
             GoalDraft("Solve problems", 20, "questions")
         )
     ),
-    Preset("SLEEP", "Sleep On Time", "VIT", 22, 30, 23, 0, "ANY", emptyList())
+    Preset("SLEEP", "Sleep On Time", "VIT", 22, 30, 23, 0, emptyList())
 )
 
 private fun nowMin(): Int {
@@ -142,13 +141,12 @@ private fun SysField(
 // Quest registration shown as a popup window (not full screen).
 @Composable
 fun AddQuest(
-    onSave: (String, Int, Int, Int, Int, String, String, Int, Long, String, List<GoalDraft>) -> Unit,
+    onSave: (String, Int, Int, Int, Int, String, String, Int, Long, List<GoalDraft>) -> Unit,
     onCancel: () -> Unit
 ) {
     var title by remember { mutableStateOf("") }
     var stat by remember { mutableStateOf("STR") }
     var rtype by remember { mutableStateOf("DAILY") }
-    var proof by remember { mutableStateOf("AUTO") }
     var mask by remember { mutableIntStateOf(0) }
     var date by remember { mutableStateOf(LocalDate.now()) }
     var sh by remember { mutableIntStateOf(7) }
@@ -164,7 +162,7 @@ fun AddQuest(
     val validTime = eh * 60 + em > sh * 60 + sm
     val daysOk = rtype != "DAYS" || mask != 0
     val ok = title.isNotBlank() && validTime && daysOk
-    val reward = ((eh * 60 + em) - (sh * 60 + sm)).coerceAtLeast(0) * 2
+    val reward = ((eh * 60 + em) - (sh * 60 + sm)).coerceAtLeast(0) * XP_PER_MIN
     val goalOk = gName.isNotBlank() && (gTarget.toIntOrNull() ?: 0) > 0
 
     fun applyPreset(p: Preset) {
@@ -174,7 +172,6 @@ fun AddQuest(
         sm = p.sm
         eh = p.eh
         em = p.em
-        proof = p.proof
         rtype = "DAILY"
         goals.clear()
         goals.addAll(p.goals)
@@ -226,7 +223,7 @@ fun AddQuest(
             Spacer(Modifier.height(16.dp))
             Text("GOALS  (optional)", color = SysBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
             Spacer(Modifier.height(4.dp))
-            Text("Counters like Push-ups 100. No goals = one proof for the whole quest.", color = Dim, fontSize = 11.sp)
+            Text("Counters like Push-ups 100. No goals = one check for the whole quest.", color = Dim, fontSize = 11.sp)
             Spacer(Modifier.height(8.dp))
             goals.forEachIndexed { i, g ->
                 Row(
@@ -304,42 +301,6 @@ fun AddQuest(
             }
 
             Spacer(Modifier.height(16.dp))
-            Text("PROOF", color = SysBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
-            Spacer(Modifier.height(8.dp))
-            if (goals.isNotEmpty()) {
-                Text(
-                    "Each goal is proven by a photo or a 3-5 sec video when it reaches its target (type auto from the goal name).",
-                    color = Cyan, fontSize = 12.sp
-                )
-            } else {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf("AUTO", "ANY", "POSE", "TEXT", "QR").forEach { k ->
-                        val on = proof == k
-                        Box(
-                            Modifier.weight(1f)
-                                .border(2.dp, if (on) SysBlue else Dim)
-                                .background(if (on) SysBlue.copy(alpha = 0.25f) else Color.Transparent)
-                                .clickable { proof = k }
-                                .padding(vertical = 10.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                k, color = if (on) Color.White else Dim,
-                                fontSize = 11.sp, fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    if (proof == "AUTO") "AUTO picks: ${ProofRules.guess(title)}  (from quest name)"
-                    else "Manual: $proof",
-                    color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold
-                )
-                Text("ANY: any photo  •  POSE: body position  •  TEXT: written text  •  QR: scan code. Proof can be a photo or a 3-5 sec video.", color = Dim, fontSize = 11.sp)
-            }
-
-            Spacer(Modifier.height(16.dp))
             Text("TIME  (tap to change)", color = SysBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
             Spacer(Modifier.height(8.dp))
             TimeRow("START", fmt12(sh, sm)) { picking = "start" }
@@ -347,7 +308,7 @@ fun AddQuest(
             TimeRow("DEADLINE", fmt12(eh, em), SysRed) { picking = "end" }
             Spacer(Modifier.height(12.dp))
             Text(
-                if (goals.isEmpty()) "REWARD: $reward XP  (2 XP per minute)"
+                if (goals.isEmpty()) "REWARD: $reward XP  ($XP_PER_MIN XP per minute)"
                 else "REWARD: $reward XP total  •  ${reward / goals.size} XP per goal",
                 color = Cyan, fontSize = 13.sp, fontWeight = FontWeight.Bold
             )
@@ -376,7 +337,7 @@ fun AddQuest(
                             title.trim(), sh, sm, eh, em, stat, rtype,
                             if (rtype == "DAYS") mask else 127,
                             if (rtype == "DATE") date.toEpochDay() else -1L,
-                            proof, goals.toList()
+                            goals.toList()
                         )
                     }
                 }
@@ -458,11 +419,11 @@ private fun GoalRow(
     today: Long,
     active: Boolean,
     onLog: () -> Unit,
-    onProof: () -> Unit
+    onDone: () -> Unit
 ) {
     val prog = g.progressOn(today)
     val done = g.doneOn(today)
-    val tone = if (done) Cyan else if (prog >= g.target) Soft else Color.White
+    val tone = if (done) Cyan else Color.White
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -480,10 +441,11 @@ private fun GoalRow(
         }
         if (active && !done) {
             Spacer(Modifier.height(6.dp))
-            if (prog < g.target) {
-                SysBtn("[ + LOG ]", modifier = Modifier.fillMaxWidth()) { onLog() }
-            } else {
-                SysBtn("[ SUBMIT PROOF ]", Cyan, Modifier.fillMaxWidth()) { onProof() }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (prog < g.target) {
+                    SysBtn("[ + LOG ]", modifier = Modifier.weight(1f)) { onLog() }
+                }
+                SysBtn("✅  DONE", Cyan, Modifier.weight(1f)) { onDone() }
             }
         }
     }
@@ -495,9 +457,9 @@ fun QuestRow(
     st: QStatus,
     goals: List<Goal>,
     today: Long,
-    onProof: () -> Unit,
+    onComplete: () -> Unit,
     onLog: (Goal) -> Unit,
-    onGoalProof: (Goal) -> Unit
+    onGoalDone: (Goal) -> Unit
 ) {
     val tone = when (st) {
         QStatus.ACTIVE -> SysBlue
@@ -545,36 +507,22 @@ fun QuestRow(
                 textDecoration = TextDecoration.Underline, letterSpacing = 2.sp, style = GlowStyle
             )
             goals.forEach { g ->
-                GoalRow(g, gx[g.id] ?: 0, today, st == QStatus.ACTIVE, { onLog(g) }, { onGoalProof(g) })
+                GoalRow(g, gx[g.id] ?: 0, today, st == QStatus.ACTIVE, { onLog(g) }, { onGoalDone(g) })
             }
             Spacer(Modifier.height(8.dp))
         } else {
             Spacer(Modifier.height(4.dp))
         }
         Text(
-            "${q.scheduleLabel()}  •  ${q.stat}  •  $label  •  FAILS ${q.failStreak}  •  +${q.xpReward()} XP" +
-                if (goals.isEmpty()) "  •  PROOF ${q.effectiveProof()}" else "",
+            "${q.scheduleLabel()}  •  ${q.stat}  •  $label  •  FAILS ${q.failStreak}  •  +${q.xpReward()} XP",
             color = tone, fontSize = 10.sp, letterSpacing = 1.sp
         )
         if (goals.isEmpty() && st == QStatus.ACTIVE) {
             Spacer(Modifier.height(8.dp))
-            SysBtn("[ SUBMIT PROOF ]", modifier = Modifier.fillMaxWidth()) { onProof() }
+            SysBtn("✅  MARK COMPLETE", Cyan, Modifier.fillMaxWidth()) { onComplete() }
         }
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(SysBlue.copy(alpha = 0.25f)))
-}
-
-@Composable
-private fun AnalyzingModal() {
-    Modal(null) {
-        PopupFrame("ANALYZING") {
-            Text(
-                "[Verifying proof...]", color = Soft, fontSize = 15.sp,
-                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
-                style = GlowStyle
-            )
-        }
-    }
 }
 
 @Composable
@@ -589,11 +537,8 @@ fun QuestHome() {
     var menuOpen by remember { mutableStateOf(false) }
     var statusOpen by remember { mutableStateOf(false) }
     var profileOpen by remember { mutableStateOf(false) }
-    var analyzing by remember { mutableStateOf(false) }
     var photoVersion by remember { mutableIntStateOf(0) }
-    var proofFor by remember { mutableStateOf<Quest?>(null) }
     var logFor by remember { mutableStateOf<Pair<Quest, Goal>?>(null) }
-    var goalProof by remember { mutableStateOf<Pair<Quest, Goal>?>(null) }
     var nowM by remember { mutableIntStateOf(nowMin()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -615,212 +560,166 @@ fun QuestHome() {
         }
     }
 
+    // Marks a quest (without goals) as completed.
+    fun completeQuest(q: Quest) {
+        scope.launch {
+            val day = LocalDate.now().toEpochDay()
+            val fresh = dao.byId(q.id) ?: return@launch
+            if (fresh.lastDoneDay == day) return@launch
+            dao.markDone(q.id, day)
+            Rewards.gain(ctx, q.xpReward(), q.stat, 1, "Quest cleared: ${q.title}")
+        }
+    }
+
+    // Marks one goal as completed; the quest is cleared when all goals are done.
+    fun completeGoal(q: Quest, g: Goal) {
+        scope.launch {
+            val day = LocalDate.now().toEpochDay()
+            val list = dao.goalsFor(q.id)
+            val cur = list.firstOrNull { it.id == g.id } ?: return@launch
+            if (cur.doneOn(day)) return@launch
+            dao.setProgress(cur.id, cur.target, day)
+            dao.markGoalDone(cur.id, day)
+            val all = list.map {
+                if (it.id == cur.id) it.copy(progress = it.target, progressDay = day, doneDay = day) else it
+            }
+            val gxp = q.goalXp(all)[cur.id] ?: 0
+            if (all.all { it.doneOn(day) }) {
+                dao.markDone(q.id, day)
+                Rewards.gain(ctx, gxp, q.stat, 1, "Quest cleared: ${q.title}\nAll goals complete.")
+            } else {
+                Rewards.gain(ctx, gxp, "", 0, "Goal complete: ${cur.name}")
+            }
+        }
+    }
+
     Box(
         Modifier.fillMaxSize()
             .background(Brush.verticalGradient(listOf(Color(0xFF02050D), Color(0xFF0B2347))))
     ) {
-        val pq = proofFor
-        val pg = goalProof
-        if (pq != null) {
-            CameraProof(
-                pq.id,
-                onCaptured = { file ->
-                    if (!analyzing) {
-                        analyzing = true
-                        scope.launch {
-                            val r = ProofCheck.verify(file, pq)
-                            analyzing = false
-                            if (r.ok) {
-                                dao.markDone(pq.id, LocalDate.now().toEpochDay())
-                                Rewards.gain(
-                                    ctx, pq.xpReward(), pq.stat, 1,
-                                    "Quest cleared: ${pq.title}\n${r.message}"
-                                )
-                                if (file.extension.equals("mp4", ignoreCase = true)) file.delete()
-                                proofFor = null
-                            } else {
-                                file.delete()
-                                SysPopup.post(ctx, "PROOF REJECTED", r.message, 2, "TRY AGAIN")
-                            }
-                        }
-                    }
-                },
-                onCancel = { proofFor = null }
+        Column(Modifier.fillMaxSize().padding(16.dp)) {
+            TopBar(
+                photoVersion = photoVersion,
+                onMenu = { menuOpen = true },
+                onStatus = { statusOpen = true },
+                onProfile = { profileOpen = true }
             )
-            if (analyzing) AnalyzingModal()
-        } else if (pg != null) {
-            val gq = pg.first
-            val gg = pg.second
-            CameraProof(
-                gg.id,
-                onCaptured = { file ->
-                    if (!analyzing) {
-                        analyzing = true
-                        scope.launch {
-                            val probe = Quest(
-                                title = gg.name, hour = 0, minute = 0, endHour = 0, endMinute = 0,
-                                proofType = gg.proofType
-                            )
-                            val r = ProofCheck.verify(file, probe)
-                            analyzing = false
-                            if (r.ok) {
-                                val day = LocalDate.now().toEpochDay()
-                                dao.markGoalDone(gg.id, day)
-                                val all = dao.goalsFor(gq.id)
-                                val gxp = gq.goalXp(all)[gg.id] ?: 0
-                                val allDone = all.all { it.id == gg.id || it.doneOn(day) }
-                                if (file.extension.equals("mp4", ignoreCase = true)) file.delete()
-                                goalProof = null
-                                if (allDone) {
-                                    dao.markDone(gq.id, day)
-                                    Rewards.gain(
-                                        ctx, gxp, gq.stat, 1,
-                                        "Quest cleared: ${gq.title}\nAll goals complete."
-                                    )
-                                } else {
-                                    Rewards.gain(
-                                        ctx, gxp, "", 0,
-                                        "Goal complete: ${gg.name}\n${r.message}"
-                                    )
-                                }
-                            } else {
-                                file.delete()
-                                SysPopup.post(ctx, "PROOF REJECTED", r.message, 2, "TRY AGAIN")
-                            }
-                        }
-                    }
-                },
-                onCancel = { goalProof = null }
-            )
-            if (analyzing) AnalyzingModal()
-        } else {
-            Column(Modifier.fillMaxSize().padding(16.dp)) {
-                TopBar(
-                    photoVersion = photoVersion,
-                    onMenu = { menuOpen = true },
-                    onStatus = { statusOpen = true },
-                    onProfile = { profileOpen = true }
+            Spacer(Modifier.height(12.dp))
+            SysFrame(Modifier.weight(1f).fillMaxWidth()) {
+                QuestInfoHeader("QUEST INFO")
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    if (quests.isEmpty()) "[No quests registered.]" else "[Daily Quests have arrived.]",
+                    color = Soft, fontSize = 13.sp, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(), style = GlowStyle
                 )
-                Spacer(Modifier.height(12.dp))
-                SysFrame(Modifier.weight(1f).fillMaxWidth()) {
-                    QuestInfoHeader("QUEST INFO")
-                    Spacer(Modifier.height(14.dp))
-                    Text(
-                        if (quests.isEmpty()) "[No quests registered.]" else "[Daily Quests have arrived.]",
-                        color = Soft, fontSize = 13.sp, textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(), style = GlowStyle
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    if (quests.isEmpty()) {
-                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            Text("Register a quest to begin.", color = Dim, fontSize = 14.sp, fontFamily = FontFamily.Monospace)
-                        }
-                    } else {
-                        LazyColumn(Modifier.weight(1f)) {
-                            items(quests, key = { it.id }) { q ->
-                                QuestRow(
-                                    q = q,
-                                    st = statusOf(q, nowM, today),
-                                    goals = allGoals.filter { it.questId == q.id },
-                                    today = todayDay,
-                                    onProof = { proofFor = q },
-                                    onLog = { g -> logFor = q to g },
-                                    onGoalProof = { g -> goalProof = q to g }
-                                )
-                            }
+                Spacer(Modifier.height(4.dp))
+                if (quests.isEmpty()) {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Text("Register a quest to begin.", color = Dim, fontSize = 14.sp, fontFamily = FontFamily.Monospace)
+                    }
+                } else {
+                    LazyColumn(Modifier.weight(1f)) {
+                        items(quests, key = { it.id }) { q ->
+                            QuestRow(
+                                q = q,
+                                st = statusOf(q, nowM, today),
+                                goals = allGoals.filter { it.questId == q.id },
+                                today = todayDay,
+                                onComplete = { completeQuest(q) },
+                                onLog = { g -> logFor = q to g },
+                                onGoalDone = { g -> completeGoal(q, g) }
+                            )
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "WARNING: Failure to complete the daily quest will result in an appropriate penalty.",
-                        color = Ice, fontSize = 12.sp, textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
                 }
-                Spacer(Modifier.height(12.dp))
-                SysBtn("[ + NEW QUEST ]", modifier = Modifier.fillMaxWidth()) { adding = true }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "WARNING: Failure to complete the daily quest will result in an appropriate penalty.",
+                    color = Ice, fontSize = 12.sp, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
+            Spacer(Modifier.height(12.dp))
+            SysBtn("[ + NEW QUEST ]", modifier = Modifier.fillMaxWidth()) { adding = true }
+        }
 
-            if (menuOpen) {
-                Modal({ menuOpen = false }) {
-                    PopupFrame("MENU") {
-                        SysBtn("[ STATUS ]", modifier = Modifier.fillMaxWidth()) {
-                            menuOpen = false
-                            statusOpen = true
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        SysBtn("[ PROFILE ]", modifier = Modifier.fillMaxWidth()) {
-                            menuOpen = false
-                            profileOpen = true
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        SysBtn("[ CLOSE ]", Dim, Modifier.fillMaxWidth()) { menuOpen = false }
+        if (menuOpen) {
+            Modal({ menuOpen = false }) {
+                PopupFrame("MENU") {
+                    SysBtn("[ STATUS ]", modifier = Modifier.fillMaxWidth()) {
+                        menuOpen = false
+                        statusOpen = true
                     }
-                }
-            }
-            if (statusOpen) {
-                Modal({ statusOpen = false }) {
-                    PopupFrame("STATUS") {
-                        StatusPopupContent()
-                        Spacer(Modifier.height(16.dp))
-                        SysBtn("[ OK ]", modifier = Modifier.fillMaxWidth()) { statusOpen = false }
+                    Spacer(Modifier.height(10.dp))
+                    SysBtn("[ PROFILE ]", modifier = Modifier.fillMaxWidth()) {
+                        menuOpen = false
+                        profileOpen = true
                     }
+                    Spacer(Modifier.height(10.dp))
+                    SysBtn("[ CLOSE ]", Dim, Modifier.fillMaxWidth()) { menuOpen = false }
                 }
             }
-            if (profileOpen) {
-                Modal({ profileOpen = false }) {
-                    PopupFrame("PROFILE") {
-                        ProfileContent(
-                            photoVersion = photoVersion,
-                            onChange = {
-                                picker.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                )
-                            },
-                            onClose = { profileOpen = false }
-                        )
-                    }
+        }
+        if (statusOpen) {
+            Modal({ statusOpen = false }) {
+                PopupFrame("STATUS") {
+                    StatusPopupContent()
+                    Spacer(Modifier.height(16.dp))
+                    SysBtn("[ OK ]", modifier = Modifier.fillMaxWidth()) { statusOpen = false }
                 }
             }
-            val lf = logFor
-            if (lf != null) {
-                Modal(null) {
-                    LogGoalPopup(lf.second, todayDay, { add ->
-                        val lq = lf.first
-                        val lg = lf.second
-                        scope.launch {
-                            val day = LocalDate.now().toEpochDay()
-                            val np = minOf(lg.target, lg.progressOn(day) + add)
-                            dao.setProgress(lg.id, np, day)
-                            logFor = null
-                            if (np >= lg.target && !lg.doneOn(day)) {
-                                goalProof = lq to lg.copy(progress = np, progressDay = day)
-                            }
-                        }
-                    }) { logFor = null }
-                }
-            }
-            if (adding) {
-                AddQuest(
-                    onSave = { t, a, b, c, d, s, rt, dm, dd, pf, gl ->
-                        scope.launch {
-                            val qid = dao.insert(
-                                Quest(
-                                    title = t, hour = a, minute = b, endHour = c, endMinute = d,
-                                    stat = s, repeatType = rt, daysMask = dm, dateDay = dd,
-                                    proofType = pf
-                                )
+        }
+        if (profileOpen) {
+            Modal({ profileOpen = false }) {
+                PopupFrame("PROFILE") {
+                    ProfileContent(
+                        photoVersion = photoVersion,
+                        onChange = {
+                            picker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                             )
-                            gl.forEach { g ->
-                                dao.insertGoal(Goal(questId = qid, name = g.name, target = g.target, unit = g.unit))
-                            }
-                        }
-                        SysPopup.post(ctx, "NOTIFICATION", "[Quest registered: $t]", 0, null)
-                        adding = false
-                    },
-                    onCancel = { adding = false }
-                )
+                        },
+                        onClose = { profileOpen = false }
+                    )
+                }
             }
+        }
+        val lf = logFor
+        if (lf != null) {
+            Modal(null) {
+                LogGoalPopup(lf.second, todayDay, { add ->
+                    val lq = lf.first
+                    val lg = lf.second
+                    scope.launch {
+                        val day = LocalDate.now().toEpochDay()
+                        val np = minOf(lg.target, lg.progressOn(day) + add)
+                        dao.setProgress(lg.id, np, day)
+                        logFor = null
+                        if (np >= lg.target) completeGoal(lq, lg)
+                    }
+                }) { logFor = null }
+            }
+        }
+        if (adding) {
+            AddQuest(
+                onSave = { t, a, b, c, d, s, rt, dm, dd, gl ->
+                    scope.launch {
+                        val qid = dao.insert(
+                            Quest(
+                                title = t, hour = a, minute = b, endHour = c, endMinute = d,
+                                stat = s, repeatType = rt, daysMask = dm, dateDay = dd
+                            )
+                        )
+                        gl.forEach { g ->
+                            dao.insertGoal(Goal(questId = qid, name = g.name, target = g.target, unit = g.unit))
+                        }
+                    }
+                    SysPopup.post(ctx, "NOTIFICATION", "[Quest registered: $t]", 0, null)
+                    adding = false
+                },
+                onCancel = { adding = false }
+            )
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.system.app
-import com.system.app.XP_PER_MIN
+
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,7 +40,21 @@ private val Cyan = Color(0xFF7FE8FF)
 
 enum class QStatus { UPCOMING, ACTIVE, CLEARED, OVERDUE, OFF }
 
-data class GoalDraft(val name: String, val target: Int, val unit: String)
+// id = 0 means a new goal; otherwise it is an existing goal being edited.
+data class GoalDraft(val name: String, val target: Int, val unit: String, val id: Long = 0)
+
+class QuestDraft(
+    val title: String,
+    val sh: Int,
+    val sm: Int,
+    val eh: Int,
+    val em: Int,
+    val stat: String,
+    val rtype: String,
+    val mask: Int,
+    val dateDay: Long,
+    val goals: List<GoalDraft>
+)
 
 private class Preset(
     val label: String,
@@ -138,27 +153,44 @@ private fun SysField(
     }
 }
 
-// Quest registration shown as a popup window (not full screen).
+// Quest form used for both registering a new quest and editing an existing one.
 @Composable
-fun AddQuest(
-    onSave: (String, Int, Int, Int, Int, String, String, Int, Long, List<GoalDraft>) -> Unit,
+fun QuestForm(
+    heading: String,
+    saveLabel: String,
+    initial: Quest?,
+    initialGoals: List<Goal>,
+    showPresets: Boolean,
+    onSave: (QuestDraft) -> Unit,
     onCancel: () -> Unit
 ) {
-    var title by remember { mutableStateOf("") }
-    var stat by remember { mutableStateOf("STR") }
-    var rtype by remember { mutableStateOf("DAILY") }
-    var mask by remember { mutableIntStateOf(0) }
-    var date by remember { mutableStateOf(LocalDate.now()) }
-    var sh by remember { mutableIntStateOf(7) }
-    var sm by remember { mutableIntStateOf(0) }
-    var eh by remember { mutableIntStateOf(7) }
-    var em by remember { mutableIntStateOf(30) }
+    var title by remember { mutableStateOf(initial?.title ?: "") }
+    var stat by remember { mutableStateOf(initial?.stat ?: "STR") }
+    var rtype by remember { mutableStateOf(initial?.repeatType ?: "DAILY") }
+    var mask by remember {
+        mutableIntStateOf(if (initial != null && initial.repeatType == "DAYS") initial.daysMask else 0)
+    }
+    var date by remember {
+        mutableStateOf(
+            if (initial != null && initial.repeatType == "DATE") LocalDate.ofEpochDay(initial.dateDay)
+            else LocalDate.now()
+        )
+    }
+    var sh by remember { mutableIntStateOf(initial?.hour ?: 7) }
+    var sm by remember { mutableIntStateOf(initial?.minute ?: 0) }
+    var eh by remember { mutableIntStateOf(initial?.endHour ?: 7) }
+    var em by remember { mutableIntStateOf(initial?.endMinute ?: 30) }
     var picking by remember { mutableStateOf<String?>(null) }
     var pickingDate by remember { mutableStateOf(false) }
-    val goals = remember { mutableStateListOf<GoalDraft>() }
+    val goals = remember {
+        mutableStateListOf<GoalDraft>().apply {
+            addAll(initialGoals.sortedBy { it.id }.map { GoalDraft(it.name, it.target, it.unit, it.id) })
+        }
+    }
     var gName by remember { mutableStateOf("") }
     var gTarget by remember { mutableStateOf("") }
     var gUnit by remember { mutableStateOf("reps") }
+    var editIdx by remember { mutableIntStateOf(-1) }
     val validTime = eh * 60 + em > sh * 60 + sm
     val daysOk = rtype != "DAYS" || mask != 0
     val ok = title.isNotBlank() && validTime && daysOk
@@ -175,29 +207,33 @@ fun AddQuest(
         rtype = "DAILY"
         goals.clear()
         goals.addAll(p.goals)
+        editIdx = -1
     }
 
     Modal(null) {
-        PopupFrame("NEW QUEST") {
+        PopupFrame(heading) {
             Text(
-                "[New Quest: registration]", color = Soft, fontSize = 13.sp,
-                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
+                if (initial == null) "[New Quest: registration]" else "[Edit Quest: changes apply immediately]",
+                color = Soft, fontSize = 13.sp, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(12.dp))
-            Text("PRESET  (optional)", color = SysBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                PRESETS.forEach { p ->
-                    Box(
-                        Modifier.weight(1f).border(2.dp, Cyan)
-                            .clickable { applyPreset(p) }.padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(p.label, color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            if (showPresets) {
+                Text("PRESET  (optional)", color = SysBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PRESETS.forEach { p ->
+                        Box(
+                            Modifier.weight(1f).border(2.dp, Cyan)
+                                .clickable { applyPreset(p) }.padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(p.label, color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
+                Spacer(Modifier.height(14.dp))
             }
-            Spacer(Modifier.height(14.dp))
             Box(Modifier.fillMaxWidth().border(1.dp, SysBlue).background(PanelBg).padding(14.dp)) {
                 if (title.isEmpty()) Text("Quest name (e.g. Strength Training)", color = Dim, fontSize = 16.sp)
                 BasicTextField(
@@ -223,21 +259,43 @@ fun AddQuest(
             Spacer(Modifier.height(16.dp))
             Text("GOALS  (optional)", color = SysBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
             Spacer(Modifier.height(4.dp))
-            Text("Counters like Push-ups 100. No goals = one check for the whole quest.", color = Dim, fontSize = 11.sp)
+            Text(
+                "Counters like Push-ups 100. No goals = one check for the whole quest." +
+                    if (goals.isNotEmpty()) " Tap a goal to edit it." else "",
+                color = Dim, fontSize = 11.sp
+            )
             Spacer(Modifier.height(8.dp))
             goals.forEachIndexed { i, g ->
                 Row(
-                    Modifier.fillMaxWidth().border(1.dp, Dim).padding(horizontal = 10.dp, vertical = 8.dp),
+                    Modifier.fillMaxWidth()
+                        .border(1.dp, if (i == editIdx) SysBlue else Dim)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         "${g.name}  [0/${g.target}${if (g.unit == "reps") "" else " " + g.unit}]",
-                        color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f)
+                        color = Color.White, fontSize = 14.sp,
+                        modifier = Modifier.weight(1f).clickable {
+                            gName = g.name
+                            gTarget = g.target.toString()
+                            gUnit = g.unit
+                            editIdx = i
+                        }.padding(vertical = 4.dp)
                     )
                     Text(
                         "✕", color = SysRed, fontSize = 16.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clickable { goals.removeAt(i) }.padding(6.dp)
+                        modifier = Modifier.clickable {
+                            goals.removeAt(i)
+                            if (editIdx == i) {
+                                editIdx = -1
+                                gName = ""
+                                gTarget = ""
+                                gUnit = "reps"
+                            } else if (editIdx > i) {
+                                editIdx -= 1
+                            }
+                        }.padding(6.dp)
                     )
                 }
                 Spacer(Modifier.height(6.dp))
@@ -251,9 +309,18 @@ fun AddQuest(
                 SysField(gUnit, "Unit (reps, km, min)", Modifier.weight(1f)) { gUnit = it }
             }
             Spacer(Modifier.height(6.dp))
-            SysBtn("[ + ADD GOAL ]", if (goalOk) SysBlue else Dim, Modifier.fillMaxWidth()) {
+            SysBtn(
+                if (editIdx >= 0) "[ UPDATE GOAL ]" else "[ + ADD GOAL ]",
+                if (goalOk) SysBlue else Dim, Modifier.fillMaxWidth()
+            ) {
                 if (goalOk) {
-                    goals.add(GoalDraft(gName.trim(), gTarget.toInt(), gUnit.trim().ifEmpty { "reps" }))
+                    val unit = gUnit.trim().ifEmpty { "reps" }
+                    if (editIdx >= 0) {
+                        goals[editIdx] = GoalDraft(gName.trim(), gTarget.toInt(), unit, goals[editIdx].id)
+                        editIdx = -1
+                    } else {
+                        goals.add(GoalDraft(gName.trim(), gTarget.toInt(), unit))
+                    }
                     gName = ""
                     gTarget = ""
                     gUnit = "reps"
@@ -324,20 +391,22 @@ fun AddQuest(
             }
             Spacer(Modifier.height(14.dp))
             Text(
-                "WARNING: Time, schedule and goals are LOCKED after registering. Anything not completed by the deadline triggers the alarm.",
+                "WARNING: Anything not completed by the deadline triggers the alarm.",
                 color = SysRed, fontSize = 12.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SysBtn("[ CANCEL ]", Dim, Modifier.weight(1f)) { onCancel() }
-                SysBtn("[ REGISTER ]", if (ok) SysBlue else Dim, Modifier.weight(1f)) {
+                SysBtn(saveLabel, if (ok) SysBlue else Dim, Modifier.weight(1f)) {
                     if (ok) {
                         onSave(
-                            title.trim(), sh, sm, eh, em, stat, rtype,
-                            if (rtype == "DAYS") mask else 127,
-                            if (rtype == "DATE") date.toEpochDay() else -1L,
-                            goals.toList()
+                            QuestDraft(
+                                title.trim(), sh, sm, eh, em, stat, rtype,
+                                if (rtype == "DAYS") mask else 127,
+                                if (rtype == "DATE") date.toEpochDay() else -1L,
+                                goals.toList()
+                            )
                         )
                     }
                 }
@@ -534,7 +603,10 @@ fun QuestHome() {
     val scope = rememberCoroutineScope()
     LaunchedEffect(quests) { quests.forEach { AlarmScheduler.schedule(ctx, it) } }
     var adding by remember { mutableStateOf(false) }
-    var menuOpen by remember { mutableStateOf(false) }
+    var settingsOpen by remember { mutableStateOf(false) }
+    var pickEdit by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<Quest?>(null) }
+    var importUri by remember { mutableStateOf<Uri?>(null) }
     var statusOpen by remember { mutableStateOf(false) }
     var profileOpen by remember { mutableStateOf(false) }
     var photoVersion by remember { mutableIntStateOf(0) }
@@ -559,6 +631,22 @@ fun QuestHome() {
             }
         }
     }
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                if (Backup.export(ctx, uri)) {
+                    SysPopup.post(ctx, "NOTIFICATION", "[Backup exported.]", 1, null)
+                } else {
+                    SysPopup.post(ctx, "NOTIFICATION", "Export failed. Try again.", 2, null)
+                }
+            }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) importUri = uri }
 
     // Marks a quest (without goals) as completed.
     fun completeQuest(q: Quest) {
@@ -593,6 +681,45 @@ fun QuestHome() {
         }
     }
 
+    fun insertQuest(d: QuestDraft) {
+        scope.launch {
+            val qid = dao.insert(
+                Quest(
+                    title = d.title, hour = d.sh, minute = d.sm, endHour = d.eh, endMinute = d.em,
+                    stat = d.stat, repeatType = d.rtype, daysMask = d.mask, dateDay = d.dateDay
+                )
+            )
+            d.goals.forEach { g ->
+                dao.insertGoal(Goal(questId = qid, name = g.name, target = g.target, unit = g.unit))
+            }
+        }
+        SysPopup.post(ctx, "NOTIFICATION", "[Quest registered: ${d.title}]", 0, null)
+    }
+
+    fun saveEdit(q: Quest, d: QuestDraft) {
+        scope.launch {
+            dao.updateQuest(q.id, d.title, d.sh, d.sm, d.eh, d.em, d.stat, d.rtype, d.mask, d.dateDay)
+            val existing = dao.goalsFor(q.id)
+            val keep = d.goals.filter { it.id != 0L }.map { it.id }.toSet()
+            existing.filter { it.id !in keep }.forEach { dao.deleteGoal(it.id) }
+            d.goals.forEach { g ->
+                if (g.id == 0L) {
+                    dao.insertGoal(Goal(questId = q.id, name = g.name, target = g.target, unit = g.unit))
+                } else {
+                    dao.updateGoal(g.id, g.name, g.target, g.unit)
+                }
+            }
+            // If every remaining goal is already done today, the quest counts as cleared.
+            val day = LocalDate.now().toEpochDay()
+            val now = dao.goalsFor(q.id)
+            val fresh = dao.byId(q.id)
+            if (fresh != null && now.isNotEmpty() && fresh.lastDoneDay != day && now.all { it.doneOn(day) }) {
+                dao.markDone(q.id, day)
+            }
+        }
+        SysPopup.post(ctx, "NOTIFICATION", "[Quest updated: ${d.title}]", 0, null)
+    }
+
     Box(
         Modifier.fillMaxSize()
             .background(Brush.verticalGradient(listOf(Color(0xFF02050D), Color(0xFF0B2347))))
@@ -600,7 +727,7 @@ fun QuestHome() {
         Column(Modifier.fillMaxSize().padding(16.dp)) {
             TopBar(
                 photoVersion = photoVersion,
-                onMenu = { menuOpen = true },
+                onMenu = { settingsOpen = true },
                 onStatus = { statusOpen = true },
                 onProfile = { profileOpen = true }
             )
@@ -624,7 +751,7 @@ fun QuestHome() {
                             QuestRow(
                                 q = q,
                                 st = statusOf(q, nowM, today),
-                                goals = allGoals.filter { it.questId == q.id },
+                                goals = allGoals.filter { it.questId == q.id }.sortedBy { it.id },
                                 today = todayDay,
                                 onComplete = { completeQuest(q) },
                                 onLog = { g -> logFor = q to g },
@@ -644,20 +771,65 @@ fun QuestHome() {
             SysBtn("[ + NEW QUEST ]", modifier = Modifier.fillMaxWidth()) { adding = true }
         }
 
-        if (menuOpen) {
-            Modal({ menuOpen = false }) {
-                PopupFrame("MENU") {
+        if (settingsOpen) {
+            Modal({ settingsOpen = false }) {
+                PopupFrame("SETTINGS") {
+                    SysBtn("[ EDIT QUEST ]", modifier = Modifier.fillMaxWidth()) {
+                        settingsOpen = false
+                        pickEdit = true
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    SysBtn("[ EXPORT DATA ]", modifier = Modifier.fillMaxWidth()) {
+                        settingsOpen = false
+                        exportLauncher.launch("system-backup-${LocalDate.now()}.json")
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    SysBtn("[ IMPORT DATA ]", modifier = Modifier.fillMaxWidth()) {
+                        settingsOpen = false
+                        importLauncher.launch(arrayOf("*/*"))
+                    }
+                    Spacer(Modifier.height(10.dp))
                     SysBtn("[ STATUS ]", modifier = Modifier.fillMaxWidth()) {
-                        menuOpen = false
+                        settingsOpen = false
                         statusOpen = true
                     }
                     Spacer(Modifier.height(10.dp))
                     SysBtn("[ PROFILE ]", modifier = Modifier.fillMaxWidth()) {
-                        menuOpen = false
+                        settingsOpen = false
                         profileOpen = true
                     }
                     Spacer(Modifier.height(10.dp))
-                    SysBtn("[ CLOSE ]", Dim, Modifier.fillMaxWidth()) { menuOpen = false }
+                    SysBtn("[ CLOSE ]", Dim, Modifier.fillMaxWidth()) { settingsOpen = false }
+                }
+            }
+        }
+        if (pickEdit) {
+            Modal({ pickEdit = false }) {
+                PopupFrame("EDIT QUEST") {
+                    if (quests.isEmpty()) {
+                        Text(
+                            "No quests to edit.", color = Dim, fontSize = 14.sp,
+                            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(10.dp))
+                    } else {
+                        Text(
+                            "Select a quest to edit.", color = Soft, fontSize = 13.sp,
+                            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        quests.forEach { q ->
+                            SysBtn(
+                                "${q.title}  •  ${fmt12(q.hour, q.minute)}",
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                pickEdit = false
+                                editing = q
+                            }
+                            Spacer(Modifier.height(8.dp))
+                        }
+                    }
+                    SysBtn("[ CLOSE ]", Dim, Modifier.fillMaxWidth()) { pickEdit = false }
                 }
             }
         }
@@ -701,21 +873,58 @@ fun QuestHome() {
                 }) { logFor = null }
             }
         }
-        if (adding) {
-            AddQuest(
-                onSave = { t, a, b, c, d, s, rt, dm, dd, gl ->
-                    scope.launch {
-                        val qid = dao.insert(
-                            Quest(
-                                title = t, hour = a, minute = b, endHour = c, endMinute = d,
-                                stat = s, repeatType = rt, daysMask = dm, dateDay = dd
-                            )
-                        )
-                        gl.forEach { g ->
-                            dao.insertGoal(Goal(questId = qid, name = g.name, target = g.target, unit = g.unit))
+        val iu = importUri
+        if (iu != null) {
+            Modal(null) {
+                PopupFrame("IMPORT DATA") {
+                    Text(
+                        "This replaces ALL current quests, goals, XP, level and profile photo with the backup file.",
+                        color = SysRed, fontSize = 14.sp, textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(), style = GlowStyle
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SysBtn("[ CANCEL ]", Dim, Modifier.weight(1f)) { importUri = null }
+                        SysBtn("[ IMPORT ]", SysRed, Modifier.weight(1f)) {
+                            importUri = null
+                            scope.launch {
+                                val err = Backup.import(ctx, iu)
+                                if (err == null) {
+                                    photoVersion++
+                                    SysPopup.post(ctx, "NOTIFICATION", "[Backup imported.]", 1, null)
+                                } else {
+                                    SysPopup.post(ctx, "NOTIFICATION", err, 2, null)
+                                }
+                            }
                         }
                     }
-                    SysPopup.post(ctx, "NOTIFICATION", "[Quest registered: $t]", 0, null)
+                }
+            }
+        }
+        val eq = editing
+        if (eq != null) {
+            QuestForm(
+                heading = "EDIT QUEST",
+                saveLabel = "[ SAVE ]",
+                initial = eq,
+                initialGoals = allGoals.filter { it.questId == eq.id },
+                showPresets = false,
+                onSave = { d ->
+                    saveEdit(eq, d)
+                    editing = null
+                },
+                onCancel = { editing = null }
+            )
+        }
+        if (adding) {
+            QuestForm(
+                heading = "NEW QUEST",
+                saveLabel = "[ REGISTER ]",
+                initial = null,
+                initialGoals = emptyList(),
+                showPresets = true,
+                onSave = { d ->
+                    insertQuest(d)
                     adding = false
                 },
                 onCancel = { adding = false }

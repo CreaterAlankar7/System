@@ -40,13 +40,13 @@ data class Goal(
     val progressDay: Long = -1L,
     val doneDay: Long = -1L
 )
-
+const val XP_PER_MIN = 1
 fun Goal.progressOn(day: Long): Int = if (progressDay == day) progress else 0
 fun Goal.doneOn(day: Long): Boolean = doneDay == day
 fun Goal.unitSuffix(): String = if (unit == "reps" || unit.isBlank()) "" else " $unit"
 
 fun Quest.xpReward(): Int =
-    ((endHour * 60 + endMinute) - (hour * 60 + minute)).coerceAtLeast(0)
+    (((endHour * 60 + endMinute) - (hour * 60 + minute)).coerceAtLeast(0)) * XP_PER_MIN
 
 fun Quest.appliesOn(d: LocalDate): Boolean = when (repeatType) {
     "DATE" -> d.toEpochDay() == dateDay

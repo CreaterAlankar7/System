@@ -40,13 +40,15 @@ data class Goal(
     val progressDay: Long = -1L,
     val doneDay: Long = -1L
 )
-const val XP_PER_MIN = 1
+
 fun Goal.progressOn(day: Long): Int = if (progressDay == day) progress else 0
 fun Goal.doneOn(day: Long): Boolean = doneDay == day
 fun Goal.unitSuffix(): String = if (unit == "reps" || unit.isBlank()) "" else " $unit"
 
+const val XP_PER_MIN = 1
+
 fun Quest.xpReward(): Int =
-    (((endHour * 60 + endMinute) - (hour * 60 + minute)).coerceAtLeast(0)) * XP_PER_MIN
+    ((endHour * 60 + endMinute) - (hour * 60 + minute)).coerceAtLeast(0) * XP_PER_MIN
 
 fun Quest.appliesOn(d: LocalDate): Boolean = when (repeatType) {
     "DATE" -> d.toEpochDay() == dateDay
@@ -65,6 +67,16 @@ fun Quest.scheduleLabel(): String = when (repeatType) {
         .filterIndexed { i, _ -> ((daysMask shr i) and 1) == 1 }
         .joinToString(" ")
     else -> "EVERY DAY"
+}
+
+// Splits the quest XP equally between its goals (remainder goes to the first goals).
+fun Quest.goalXp(goals: List<Goal>): Map<Long, Int> {
+    if (goals.isEmpty()) return emptyMap()
+    val sorted = goals.sortedBy { it.id }
+    val total = xpReward()
+    val per = total / sorted.size
+    val extra = total % sorted.size
+    return sorted.mapIndexed { i, g -> g.id to (per + if (i < extra) 1 else 0) }.toMap()
 }
 
 @Dao
@@ -87,11 +99,23 @@ interface QuestDao {
     @Query("UPDATE quests SET lastDoneDay = :day, failStreak = 0 WHERE id = :id")
     suspend fun markDone(id: Long, day: Long)
 
+    @Query(
+        "UPDATE quests SET title = :title, hour = :h, minute = :m, endHour = :eh, endMinute = :em, " +
+            "stat = :stat, repeatType = :rt, daysMask = :dm, dateDay = :dd WHERE id = :id"
+    )
+    suspend fun updateQuest(
+        id: Long, title: String, h: Int, m: Int, eh: Int, em: Int,
+        stat: String, rt: String, dm: Int, dd: Long
+    )
+
     @Insert
     suspend fun insertGoal(g: Goal): Long
 
     @Query("SELECT * FROM goals")
     fun allGoals(): Flow<List<Goal>>
+
+    @Query("SELECT * FROM goals")
+    suspend fun goalList(): List<Goal>
 
     @Query("SELECT * FROM goals WHERE questId = :qid")
     suspend fun goalsFor(qid: Long): List<Goal>
@@ -101,6 +125,24 @@ interface QuestDao {
 
     @Query("UPDATE goals SET doneDay = :day WHERE id = :id")
     suspend fun markGoalDone(id: Long, day: Long)
+
+    @Query("UPDATE goals SET name = :name, target = :target, unit = :unit, progress = MIN(progress, :target) WHERE id = :id")
+    suspend fun updateGoal(id: Long, name: String, target: Int, unit: String)
+
+    @Query("DELETE FROM goals WHERE id = :id")
+    suspend fun deleteGoal(id: Long)
+
+    @Query("DELETE FROM goals")
+    suspend fun clearGoals()
+
+    @Query("DELETE FROM quests")
+    suspend fun clearQuests()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertQuests(list: List<Quest>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertGoals(list: List<Goal>)
 }
 
 val MIGRATION_2_3 = object : Migration(2, 3) {
@@ -160,14 +202,4 @@ abstract class AppDb : RoomDatabase() {
                 .build().also { inst = it }
         }
     }
-}
-
-// Splits the quest XP equally between its goals (remainder goes to the first goals).
-fun Quest.goalXp(goals: List<Goal>): Map<Long, Int> {
-    if (goals.isEmpty()) return emptyMap()
-    val sorted = goals.sortedBy { it.id }
-    val total = xpReward()
-    val per = total / sorted.size
-    val extra = total % sorted.size
-    return sorted.mapIndexed { i, g -> g.id to (per + if (i < extra) 1 else 0) }.toMap()
 }

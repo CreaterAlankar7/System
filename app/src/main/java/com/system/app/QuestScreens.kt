@@ -33,10 +33,11 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.util.Calendar
 
-private val PanelBg = Color(0xE60A1730)
-private val Dim = Color(0xFF5E7FA8)
-private val Soft = Color(0xFFB9D9FF)
-private val Cyan = Color(0xFF7FE8FF)
+// Theme-aware colours (they change with the player's level).
+private val PanelBg: Color get() = ThPanel
+private val Dim: Color get() = ThDim
+private val Soft: Color get() = ThSoft
+private val Cyan: Color get() = ThHi
 
 enum class QStatus { UPCOMING, ACTIVE, CLEARED, OVERDUE, OFF }
 
@@ -722,7 +723,7 @@ fun QuestHome() {
 
     Box(
         Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF02050D), Color(0xFF0B2347))))
+            .background(Brush.verticalGradient(listOf(ThBgTop, ThBgBottom)))
     ) {
         Column(Modifier.fillMaxSize().padding(16.dp)) {
             TopBar(

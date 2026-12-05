@@ -28,6 +28,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -39,7 +40,7 @@ object SysPopup {
     @Volatile var busyUntil = 0L
     private const val CH_MSG = "system_popup_msg"
 
-    // kind: 0 = info (white), 1 = gain (cyan), 2 = loss (red)
+    // kind: 0 = info (white), 1 = gain (highlight colour), 2 = loss (red)
     fun post(c: Context, title: String, body: String, kind: Int = 0, big: String? = null) {
         val m = PopupMsg(title, body, kind, big)
         queue.add(m)
@@ -165,6 +166,7 @@ class PopupService : Service() {
 
     private fun show(m: PopupMsg): Boolean {
         return try {
+            Th.refresh(this)
             val v = build(m)
             val params = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
@@ -214,21 +216,22 @@ class PopupService : Service() {
             setTextColor(color)
             gravity = Gravity.CENTER
             if (bold) typeface = Typeface.DEFAULT_BOLD
-            setShadowLayer(16f, 0f, 0f, 0xFF3FA9FF.toInt())
+            setShadowLayer(16f, 0f, 0f, Th.p.accent.toArgb())
         }
 
     private fun rail(): View {
+        val a = Th.p.accent
         val box = FrameLayout(this)
         val halo = View(this).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(0x002F8BFF, 0x992F8BFF.toInt(), 0x002F8BFF)
+                intArrayOf(a.copy(alpha = 0f).toArgb(), a.copy(alpha = 0.6f).toArgb(), a.copy(alpha = 0f).toArgb())
             )
         }
         val core = View(this).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(0x002F8BFF, 0xFFB8E4FF.toInt(), 0x002F8BFF)
+                intArrayOf(a.copy(alpha = 0f).toArgb(), Th.p.ice.toArgb(), a.copy(alpha = 0f).toArgb())
             )
         }
         box.addView(halo, FrameLayout.LayoutParams(MATCH, dp(12), Gravity.CENTER))
@@ -237,10 +240,10 @@ class PopupService : Service() {
     }
 
     private fun build(m: PopupMsg): View {
-        val pale = 0xFFB9D9FF.toInt()
+        val pale = Th.p.soft.toArgb()
         val accent = when (m.kind) {
             2 -> 0xFFFF3B4D.toInt()
-            1 -> 0xFF7FE8FF.toInt()
+            1 -> Th.p.hi.toArgb()
             else -> Color.WHITE
         }
 
@@ -273,7 +276,7 @@ class PopupService : Service() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(18), dp(18), dp(22))
-            background = outline(pale, 0xE6050C1A.toInt())
+            background = outline(pale, Th.p.deep.toArgb())
             isClickable = true
             setOnClickListener { dismiss() }
         }
@@ -315,7 +318,7 @@ class PopupService : Service() {
         column.addView(rail(), LinearLayout.LayoutParams(MATCH, dp(12)))
 
         val root = FrameLayout(this).apply {
-            setBackgroundColor(0xCC000812.toInt())
+            setBackgroundColor(Th.p.scrim.toArgb())
             isClickable = true
             setPadding(dp(20), 0, dp(20), 0)
         }

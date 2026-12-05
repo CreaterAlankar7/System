@@ -1,6 +1,7 @@
 package com.system.app
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
@@ -29,11 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import android.content.SharedPreferences
 import java.io.File
-
-private val PaleP = Color(0xFFB9D9FF)
-private val PanelP = Color(0xFA050C1A)
 
 object ProfileStore {
     private fun file(c: Context) = File(c.filesDir, "profile.jpg")
@@ -85,7 +82,7 @@ object ProfileStore {
 @Composable
 fun ProfileCircle(size: Dp, photo: ImageBitmap?, modifier: Modifier = Modifier) {
     Box(
-        modifier.size(size).border(2.dp, PaleP, CircleShape).clip(CircleShape),
+        modifier.size(size).border(2.dp, ThSoft, CircleShape).clip(CircleShape),
         contentAlignment = Alignment.Center
     ) {
         if (photo != null) {
@@ -120,11 +117,11 @@ fun TopBar(photoVersion: Int, onMenu: () -> Unit, onStatus: () -> Unit, onProfil
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(l) }
     }
     Row(
-        Modifier.fillMaxWidth().border(1.dp, SysBlue.copy(alpha = 0.6f)).background(PanelP).padding(8.dp),
+        Modifier.fillMaxWidth().border(1.dp, SysBlue.copy(alpha = 0.6f)).background(ThDeep).padding(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            Modifier.size(44.dp).border(1.dp, PaleP).clickable { onMenu() },
+            Modifier.size(44.dp).border(1.dp, ThSoft).clickable { onMenu() },
             contentAlignment = Alignment.Center
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -138,14 +135,14 @@ fun TopBar(photoVersion: Int, onMenu: () -> Unit, onStatus: () -> Unit, onProfil
                 Spacer(Modifier.width(10.dp))
                 Text("RANK ${p.rank}", color = Ice, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                Text("${p.xp} XP", color = Color(0xFF7FE8FF), fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                Text("${p.xp} XP", color = ThHi, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
             }
             Spacer(Modifier.height(4.dp))
             Box(Modifier.fillMaxWidth().height(6.dp).border(1.dp, SysBlue)) {
                 Box(
                     Modifier.fillMaxWidth((p.xpInLevel / XP_PER_LEVEL.toFloat()).coerceIn(0f, 1f))
                         .fillMaxHeight()
-                        .background(Brush.horizontalGradient(listOf(SysBlue, Color(0xFF7FE8FF))))
+                        .background(Brush.horizontalGradient(listOf(SysBlue, ThHi)))
                 )
             }
         }
@@ -168,6 +165,6 @@ fun ProfileContent(photoVersion: Int, onChange: () -> Unit, onClose: () -> Unit)
         Spacer(Modifier.height(16.dp))
         SysBtn("[ CHANGE PHOTO ]", modifier = Modifier.fillMaxWidth()) { onChange() }
         Spacer(Modifier.height(10.dp))
-        SysBtn("[ CLOSE ]", Color(0xFF5E7FA8), Modifier.fillMaxWidth()) { onClose() }
+        SysBtn("[ CLOSE ]", ThDim, Modifier.fillMaxWidth()) { onClose() }
     }
 }

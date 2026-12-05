@@ -12,11 +12,13 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         SysSound.init(this)
+        Th.refresh(this)
         setContent { SystemRoot(tick) }
     }
 
     override fun onResume() {
         super.onResume()
+        Th.refresh(this)
         tick++
         if (AlarmState.current.value != null) {
             startActivity(Intent(this, AlarmActivity::class.java))
@@ -26,6 +28,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun SystemRoot(tick: Int) {
+    ThemeSync()
     var ready by remember { mutableStateOf(false) }
     if (ready) QuestHome() else PermissionFlow(tick) { ready = true }
 }

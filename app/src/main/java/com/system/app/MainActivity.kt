@@ -29,6 +29,13 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun SystemRoot(tick: Int) {
     ThemeSync()
+    var splash by remember { mutableStateOf(true) }
     var ready by remember { mutableStateOf(false) }
-    if (ready) QuestHome() else PermissionFlow(tick) { ready = true }
+    if (splash) {
+        AriseSplash { splash = false }
+    } else if (ready) {
+        HomeScreen()
+    } else {
+        PermissionFlow(tick) { ready = true }
+    }
 }

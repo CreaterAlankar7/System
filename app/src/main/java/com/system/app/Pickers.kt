@@ -20,9 +20,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -31,22 +29,18 @@ import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import java.time.YearMonth
 
-val Ice = Color(0xFF9FD4FF)
-val GlowStyle = TextStyle(shadow = Shadow(SysBlue, Offset.Zero, 24f))
-private val Muted = Color(0xFF5E7FA8)
-
 fun fmt12(h: Int, m: Int): String {
     val h12 = if (h % 12 == 0) 12 else h % 12
     return "%02d:%02d %s".format(h12, m, if (h >= 12) "PM" else "AM")
 }
 
-// Glowing blue "QUEST INFO" style window with corner brackets.
+// Glowing "QUEST INFO" style window with corner brackets.
 @Composable
 fun SysFrame(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Box(
         modifier
             .shadow(24.dp, RectangleShape, ambientColor = SysBlue, spotColor = SysBlue)
-            .background(Color(0xF005101F))
+            .background(ThFrame)
             .border(2.dp, SysBlue)
             .drawBehind {
                 val len = 28.dp.toPx()
@@ -120,7 +114,7 @@ fun Wheel(items: List<String>, initial: Int, onSelect: (Int) -> Unit, modifier: 
                 Box(Modifier.height(itemH).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text(
                         s,
-                        color = if (i == center) Color.White else Color(0xFF4F6C93),
+                        color = if (i == center) Color.White else ThFaint,
                         fontSize = if (i == center) 26.sp else 18.sp,
                         fontWeight = if (i == center) FontWeight.Bold else FontWeight.Normal,
                         fontFamily = FontFamily.Monospace
@@ -136,46 +130,6 @@ fun Wheel(items: List<String>, initial: Int, onSelect: (Int) -> Unit, modifier: 
 }
 
 @Composable
-fun TimePickerPanel(
-    title: String,
-    h24: Int,
-    minute: Int,
-    onApply: (Int, Int) -> Unit,
-    onCancel: () -> Unit
-) {
-    val hours = remember { (1..12).map { "%02d".format(it) } }
-    val mins = remember { (0..59).map { "%02d".format(it) } }
-    val ampm = remember { listOf("AM", "PM") }
-    var hIdx by remember { mutableIntStateOf((if (h24 % 12 == 0) 12 else h24 % 12) - 1) }
-    var mIdx by remember { mutableIntStateOf(minute) }
-    var pIdx by remember { mutableIntStateOf(if (h24 >= 12) 1 else 0) }
-    SysFrame(Modifier.fillMaxWidth()) {
-        Text(
-            title, color = Ice, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-            letterSpacing = 3.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(10.dp))
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Wheel(hours, hIdx, { hIdx = it }, Modifier.width(66.dp))
-            Text(":", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Wheel(mins, mIdx, { mIdx = it }, Modifier.width(66.dp))
-            Wheel(ampm, pIdx, { pIdx = it }, Modifier.width(66.dp))
-        }
-        Spacer(Modifier.height(14.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SysBtn("[ CANCEL ]", Muted, Modifier.weight(1f)) { onCancel() }
-            SysBtn("[ APPLY ]", SysBlue, Modifier.weight(1f)) {
-                onApply(((hIdx + 1) % 12) + if (pIdx == 1) 12 else 0, mIdx)
-            }
-        }
-    }
-}
-
-@Composable
 fun CalendarPicker(selected: LocalDate, onSelect: (LocalDate) -> Unit) {
     val today = remember { LocalDate.now() }
     var month by remember { mutableStateOf(YearMonth.from(selected)) }
@@ -185,7 +139,7 @@ fun CalendarPicker(selected: LocalDate, onSelect: (LocalDate) -> Unit) {
     Column(
         Modifier.fillMaxWidth()
             .border(1.dp, SysBlue.copy(alpha = 0.6f))
-            .background(Color(0xFF07122A))
+            .background(ThBackdrop)
             .padding(12.dp)
     ) {
         Row(
@@ -201,7 +155,7 @@ fun CalendarPicker(selected: LocalDate, onSelect: (LocalDate) -> Unit) {
         Row(Modifier.fillMaxWidth()) {
             listOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN").forEach {
                 Text(
-                    it, color = Muted, fontSize = 10.sp, textAlign = TextAlign.Center,
+                    it, color = ThDim, fontSize = 10.sp, textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -245,9 +199,9 @@ fun CalendarPicker(selected: LocalDate, onSelect: (LocalDate) -> Unit) {
                                 "${d.dayOfMonth}",
                                 color = when {
                                     sel -> Color.White
-                                    past -> Color(0xFF2E415E)
+                                    past -> ThFaint.copy(alpha = 0.6f)
                                     inMonth -> Color.White
-                                    else -> Muted
+                                    else -> ThDim
                                 },
                                 fontSize = 14.sp,
                                 fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal

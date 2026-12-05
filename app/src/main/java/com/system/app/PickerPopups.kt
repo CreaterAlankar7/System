@@ -11,8 +11,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 
-private val CancelTone = Color(0xFF5E7FA8)
-
 @Composable
 fun TimePickerPopup(
     title: String,
@@ -40,7 +38,7 @@ fun TimePickerPopup(
         }
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SysBtn("[ CANCEL ]", CancelTone, Modifier.weight(1f)) { onCancel() }
+            SysBtn("[ CANCEL ]", ThDim, Modifier.weight(1f)) { onCancel() }
             SysBtn("[ APPLY ]", SysBlue, Modifier.weight(1f)) {
                 onApply(((hIdx + 1) % 12) + if (pIdx == 1) 12 else 0, mIdx)
             }
@@ -55,12 +53,12 @@ fun DatePickerPopup(selected: LocalDate, onApply: (LocalDate) -> Unit, onCancel:
         CalendarPicker(temp) { temp = it }
         Spacer(Modifier.height(8.dp))
         Text(
-            "SELECTED: " + fmtDate(temp), color = Color(0xFF7FE8FF),
+            "SELECTED: " + fmtDate(temp), color = ThHi,
             fontSize = 13.sp, fontWeight = FontWeight.Bold
         )
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SysBtn("[ CANCEL ]", CancelTone, Modifier.weight(1f)) { onCancel() }
+            SysBtn("[ CANCEL ]", ThDim, Modifier.weight(1f)) { onCancel() }
             SysBtn("[ APPLY ]", SysBlue, Modifier.weight(1f)) { onApply(temp) }
         }
     }

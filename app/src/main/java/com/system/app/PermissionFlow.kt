@@ -32,9 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
-val SysBlue = Color(0xFF3FA9FF)
-val SysRed = Color(0xFFFF3B4D)
-
 @Composable
 fun PermissionFlow(tick: Int, onDone: () -> Unit) {
     val ctx = LocalContext.current
@@ -57,7 +54,10 @@ fun PermissionFlow(tick: Int, onDone: () -> Unit) {
     LaunchedEffect(current) {
         if (current != null) requestedAny = true
         shown = 0
-        while (shown < reason.length) { delay(25); shown++ }
+        while (shown < reason.length) {
+            delay(25)
+            shown++
+        }
         if (current == null) {
             if (requestedAny) delay(1200)
             onDone()
@@ -72,7 +72,7 @@ fun PermissionFlow(tick: Int, onDone: () -> Unit) {
 
     Box(
         Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF02050D), Color(0xFF0B2347)))),
+            .background(Brush.verticalGradient(listOf(ThBgTop, ThBgBottom))),
         contentAlignment = Alignment.Center
     ) {
         Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -96,7 +96,7 @@ fun PermissionFlow(tick: Int, onDone: () -> Unit) {
             Column(
                 Modifier.fillMaxWidth()
                     .shadow(20.dp, RectangleShape, ambientColor = SysBlue, spotColor = SysBlue)
-                    .background(Color(0xE60A1730))
+                    .background(ThPanel)
                     .border(2.dp, SysBlue)
                     .padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -114,7 +114,7 @@ fun PermissionFlow(tick: Int, onDone: () -> Unit) {
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    reason.take(shown), color = Color(0xFFB9D9FF), fontSize = 15.sp,
+                    reason.take(shown), color = ThSoft, fontSize = 15.sp,
                     textAlign = TextAlign.Center, fontFamily = FontFamily.Monospace,
                     modifier = Modifier.heightIn(min = 64.dp)
                 )

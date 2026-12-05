@@ -13,7 +13,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
@@ -23,6 +22,7 @@ class PopupActivity : ComponentActivity() {
         setShowWhenLocked(true)
         setTurnScreenOn(true)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        Th.refresh(this)
         SysSound.play(this)
         val title = intent.getStringExtra("title") ?: "NOTIFICATION"
         val body = intent.getStringExtra("body") ?: ""
@@ -38,7 +38,7 @@ class PopupActivity : ComponentActivity() {
             }
             Box(
                 Modifier.fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(Color(0xFF02050D), Color(0xFF0B2347))))
+                    .background(Brush.verticalGradient(listOf(ThBgTop, ThBgBottom)))
                     .padding(16.dp),
                 contentAlignment = Alignment.Center
             ) {
